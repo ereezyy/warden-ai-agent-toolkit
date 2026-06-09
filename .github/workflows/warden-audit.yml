@@ -1,0 +1,61 @@
+name: Warden-AI Security Audit
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  warden-audit:
+    name: Warden-AI Code Audit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      checks: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Warden-AI
+        run: |
+          python -m pip install --upgrade pip
+          pip install warden-ai
+
+      - name: Run Warden-AI Audit
+        id: warden
+        continue-on-error: true
+        run: |
+          warden audit . --output sarif > warden-results.sarif 2>&1 || true
+          warden audit . --output rich
+
+      - name: Upload SARIF to GitHub Security Tab
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: warden-results.sarif
+          category: warden-ai
+
+      - name: Generate HTML Report
+        if: always()
+        run: |
+          warden audit . --output html
+
+      - name: Upload HTML Report as Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: warden-audit-report
+          path: warden-report.html
+
+      - name: Check Quality Gate
+        if: steps.warden.outcome != 'success'
+        run: |
+          echo "::error::Warden-AI found issues that need to be addressed"
+          exit 1

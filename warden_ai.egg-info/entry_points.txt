@@ -1,0 +1,3 @@
+[console_scripts]
+warden = warden_ai.cli:cli
+warden-ai = warden_ai.cli:cli
